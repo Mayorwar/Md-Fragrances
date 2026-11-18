@@ -1,0 +1,104 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --brand-accent: #6B4226;
+  --brand-accent-dark: #4A2C17;
+  --brand-accent-light: #A67B5B;
+  --brand-accent-soft: #F1E7DD;
+  --bg-primary: #FFFDFA;
+  --bg-surface: #FFFFFF;
+  --text-main: #2B1A10;
+  --text-muted: #7A6657;
+  --border-subtle: #E8DDD2;
+  --brand-50: #FFFDFA;
+  --brand-100: var(--brand-accent-soft);
+  --brand-200: var(--border-subtle);
+  --brand-500: var(--brand-accent-light);
+  --brand-600: var(--brand-accent);
+  --brand-700: var(--brand-accent-dark);
+  --brand-800: #382216;
+  --brand-900: var(--text-main);
+  --brand-hover: var(--brand-accent-dark);
+  --glass-panel-bg: rgba(255, 253, 250, 0.68);
+  --glass-border: rgba(255, 255, 255, 0.55);
+  --glass-shadow: 0 10px 30px rgba(74, 44, 23, 0.12);
+  
+  /* Status Colors */
+  --success: #557A54;
+  --error: #A34F45;
+  --warning: #A67B3E;
+}
+
+body {
+  color: var(--text-main);
+  background: var(--bg-primary);
+  background-image:
+    radial-gradient(ellipse at 12% 8%, rgba(166, 123, 91, 0.035), transparent 42%),
+    radial-gradient(ellipse at 88% 18%, rgba(241, 231, 221, 0.28), transparent 38%);
+  font-family: var(--font-inter), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overflow-x: hidden;
+}
+
+h1, h2, h3, h4, h5, h6 {
+  font-family: var(--font-jakarta), var(--font-inter), sans-serif;
+  letter-spacing: -0.02em;
+}
+
+/* Custom Scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #D7C6B7;
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #B29B88;
+}
+
+.glass-panel {
+  background: var(--glass-panel-bg);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shadow);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+}
+
+.glass-dark {
+  color: #fff;
+  background: rgba(43, 26, 16, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+}
+
+.palette-mesh {
+  background-color: var(--bg-primary);
+  background-image:
+    radial-gradient(ellipse at 12% 8%, rgba(166, 123, 91, 0.09), transparent 42%),
+    radial-gradient(ellipse at 88% 18%, rgba(241, 231, 221, 0.7), transparent 38%),
+    radial-gradient(ellipse at 52% 100%, rgba(107, 66, 38, 0.035), transparent 45%);
+}
+
+.grain-overlay::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.025;
+  background-image: repeating-linear-gradient(115deg, rgba(74, 44, 23, 0.2) 0 1px, transparent 1px 4px);
+}
+
+/* Accessible focus ring */
+:focus-visible {
+  outline: 2px solid var(--brand-accent);
+  outline-offset: 2px;
+}

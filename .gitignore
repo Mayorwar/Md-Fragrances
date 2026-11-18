@@ -1,0 +1,8 @@
+.next/
+node_modules/
+.local-postgres-data/
+.pg-init-password.tmp
+.env
+.env.*
+public/uploads/
+server.log
