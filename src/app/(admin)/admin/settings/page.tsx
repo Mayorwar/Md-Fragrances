@@ -598,12 +598,12 @@ export default function AdminSettingsPage() {
                       }
                     }}
                   />
-                  {heroSection.videoUrl !== "/media/uploads/hero-showcase.mp4" && (
+                  {heroSection.videoUrl !== "/hero-showcase.mp4" && (
                     <button
                       type="button"
                       onClick={() =>
                         updateHero({
-                          videoUrl: "/media/uploads/hero-showcase.mp4",
+                          videoUrl: "/hero-showcase.mp4",
                           image: "",
                         })
                       }
