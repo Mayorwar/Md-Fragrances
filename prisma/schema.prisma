@@ -41,6 +41,8 @@ model Category {
   slug         String         @unique
   description  String?
   imageUrl     String?
+  videoUrl     String?
+  posterUrl    String?
   status       CategoryStatus @default(ACTIVE)
   displayOrder Int            @default(0)
   products     Product[]
@@ -64,6 +66,8 @@ model Product {
   isFeatured     Boolean          @default(false)
   isNew          Boolean          @default(false)
   attributes     Json?            // Flexible key-values, e.g. {"Notes": "Oud, Amber", "Longevity": "12 hours"} or {"Case": "42mm"}
+  seoTitle       String?
+  seoDescription String?
   images         ProductImage[]
   variants       ProductVariant[]
   orderItems     OrderItem[]
@@ -79,6 +83,9 @@ model ProductImage {
   productId    String
   product      Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
   url          String
+  videoUrl     String?
+  posterUrl    String?
+  thumbnailUrl String?
   altText      String?
   displayOrder Int      @default(0)
   createdAt    DateTime @default(now())

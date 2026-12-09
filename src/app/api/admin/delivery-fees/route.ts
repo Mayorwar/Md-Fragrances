@@ -8,8 +8,21 @@ import {
   type DeliveryStateRecord,
 } from "@/lib/delivery";
 import { NIGERIAN_STATES_DEFAULT } from "@/config/states";
+import { z } from "zod";
 
 export const dynamic = "force-dynamic";
+
+const feeUpdate = z.object({
+  state: z.string().trim().min(1, "State name is required.").max(80),
+  fee: z.number().finite().nonnegative("Delivery fee cannot be negative.").optional(),
+  estimatedDays: z.string().trim().max(100, "Estimated delivery time is too long.").optional(),
+  isActive: z.boolean().optional(),
+}).refine((data) => data.fee !== undefined || data.estimatedDays !== undefined || data.isActive !== undefined, "Change at least one delivery field.");
+const bulkRequest = z.discriminatedUnion("action", [
+  z.object({ action: z.literal("bulk_set_price"), states: z.array(z.string().trim().min(1).max(80)).min(1).max(37), fee: z.number().finite().nonnegative("Delivery fee cannot be negative.") }),
+  z.object({ action: z.literal("bulk_toggle_active"), states: z.array(z.string().trim().min(1).max(80)).min(1).max(37), isActive: z.boolean() }),
+  z.object({ action: z.literal("import_csv"), csvData: z.string().trim().min(1).max(500_000) }),
+]);
 
 export async function GET() {
   const session = await getAdminSession();
@@ -36,12 +49,9 @@ export async function PATCH(req: NextRequest) {
   }
 
   try {
-    const body = await req.json();
-    const { state, fee, estimatedDays, isActive } = body;
-
-    if (!state) {
-      return NextResponse.json({ error: "State name is required" }, { status: 400 });
-    }
+    const parsed = feeUpdate.safeParse(await req.json().catch(() => null));
+    if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message || "Invalid delivery fee update." }, { status: 400 });
+    const { state, fee, estimatedDays, isActive } = parsed.data;
 
     const updated = await updateDeliveryFee({
       state,
@@ -71,17 +81,13 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    const body = await req.json();
+    const parsed = bulkRequest.safeParse(await req.json().catch(() => null));
+    if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message || "Invalid bulk delivery fee update." }, { status: 400 });
+    const body = parsed.data;
     const { action } = body;
 
     if (action === "bulk_set_price") {
       const { states, fee } = body;
-      if (!Array.isArray(states) || typeof fee !== "number") {
-        return NextResponse.json(
-          { error: "states array and numeric fee are required" },
-          { status: 400 }
-        );
-      }
 
       const results = [];
       for (const s of states) {
@@ -94,12 +100,6 @@ export async function POST(req: NextRequest) {
 
     if (action === "bulk_toggle_active") {
       const { states, isActive } = body;
-      if (!Array.isArray(states) || typeof isActive !== "boolean") {
-        return NextResponse.json(
-          { error: "states array and boolean isActive are required" },
-          { status: 400 }
-        );
-      }
 
       const results = [];
       for (const s of states) {
@@ -112,9 +112,6 @@ export async function POST(req: NextRequest) {
 
     if (action === "import_csv") {
       const { csvData } = body;
-      if (typeof csvData !== "string" || !csvData.trim()) {
-        return NextResponse.json({ error: "CSV data is required" }, { status: 400 });
-      }
 
       const lines = csvData.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
       const updatedList: DeliveryStateRecord[] = [];
@@ -132,7 +129,7 @@ export async function POST(req: NextRequest) {
         const rawFee = Number(parts[1]?.replace(/[^\d.]/g, ""));
         const rawDays = parts[2];
 
-        if (!rawState || isNaN(rawFee)) {
+        if (!rawState || !Number.isFinite(rawFee) || rawFee < 0) {
           errors.push(`Line ${i + 1} skipped: invalid format (${line})`);
           continue;
         }

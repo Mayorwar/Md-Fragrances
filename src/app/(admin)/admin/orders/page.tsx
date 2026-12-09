@@ -43,6 +43,7 @@ interface AdminOrderView {
   channel: "PAYSTACK" | "WHATSAPP";
   stockDeducted?: boolean;
   createdAt: string;
+  orderNotes?: string | null;
   items: {
     productName?: string;
     name?: string;
@@ -52,92 +53,35 @@ interface AdminOrderView {
   }[];
 }
 
-const SAMPLE_ADMIN_ORDERS: AdminOrderView[] = [
-  {
-    id: "ord_1",
-    orderNumber: "MD-261101-7F89A",
-    customerName: "Babatunde Adeleke",
-    customerPhone: "0803 456 7890",
-    customerEmail: "babatunde@example.com",
-    address: "14 Admiralty Way, Lekki Phase 1",
-    city: "Lekki",
-    state: "Lagos",
-    totalAmount: 80500,
-    deliveryFee: 2500,
-    paymentStatus: "PAID",
-    orderStatus: "PAID",
-    channel: "WHATSAPP",
-    stockDeducted: true,
-    createdAt: new Date(Date.now() - 3600000 * 2).toISOString(),
-    items: [
-      { productName: "Oud Noir Extrait", variantLabel: "Volume: 100ml", quantity: 1, totalPrice: 78000 },
-    ],
-  },
-  {
-    id: "ord_2",
-    orderNumber: "MD-261101-2C45E",
-    customerName: "Chioma Okonjo",
-    customerPhone: "0802 987 6543",
-    customerEmail: "chioma.o@example.com",
-    address: "Plot 402, Garki 2",
-    city: "Abuja",
-    state: "Abuja (FCT)",
-    totalAmount: 46000,
-    deliveryFee: 4000,
-    paymentStatus: "PENDING",
-    orderStatus: "CONFIRMED",
-    channel: "WHATSAPP",
-    stockDeducted: true,
-    createdAt: new Date(Date.now() - 3600000 * 5).toISOString(),
-    items: [
-      { productName: "Smoked Vetiver & Amber", variantLabel: "Volume: 50ml", quantity: 1, totalPrice: 42000 },
-    ],
-  },
-  {
-    id: "ord_3",
-    orderNumber: "MD-261101-9X11B",
-    customerName: "Emeka Nnamdi",
-    customerPhone: "0814 333 2211",
-    customerEmail: null,
-    address: "12 Trans Amadi Road",
-    city: "Port Harcourt",
-    state: "Rivers",
-    totalAmount: 70000,
-    deliveryFee: 5000,
-    paymentStatus: "PENDING",
-    orderStatus: "PENDING_WHATSAPP",
-    channel: "WHATSAPP",
-    stockDeducted: false,
-    createdAt: new Date(Date.now() - 3600000 * 8).toISOString(),
-    items: [
-      { productName: "Royal Leather & Tonka", variantLabel: "Volume: 50ml", quantity: 1, totalPrice: 65000 },
-    ],
-  },
-];
-
 export default function AdminOrdersPage() {
-  const [orders, setOrders] = useState<AdminOrderView[]>(SAMPLE_ADMIN_ORDERS);
+  const [orders, setOrders] = useState<AdminOrderView[]>([]);
+  const [message, setMessage] = useState("");
+  const [isError, setIsError] = useState(false);
+  const [loadingOrders, setLoadingOrders] = useState(true);
+  const [noteDrafts, setNoteDrafts] = useState<Record<string, string>>({});
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
   const [updatingId, setUpdatingId] = useState<string | null>(null);
   const [stockTrigger, setStockTrigger] = useState<"PAID" | "CONFIRMED">("PAID");
   const [settingLoading, setSettingLoading] = useState(false);
   const [brandName,setBrandName]=useState(BRAND_CONFIG.name);
 
-  // Load real orders from server
-  useEffect(() => {
-    fetch("/api/settings").then(r=>r.json()).then(d=>{if(d.settings?.brandName)setBrandName(d.settings.brandName)}).catch(()=>{});
-    fetch("/api/admin/orders")
-      .then((res) => res.json())
-      .then((data) => {
-        if (data.success && data.orders?.length > 0) {
-          setOrders(data.orders);
-        }
-        if (data.stockTrigger) {
-          setStockTrigger(data.stockTrigger);
-        }
-      })
-      .catch((err) => console.warn("Using sample orders fallback:", err));
-  }, []);
+  async function loadOrders() {
+    setLoadingOrders(true);
+    try {
+      const [settingsResponse, ordersResponse] = await Promise.all([fetch("/api/settings", { cache: "no-store" }), fetch("/api/admin/orders", { cache: "no-store" })]);
+      const settingsData = await settingsResponse.json();
+      const data = await ordersResponse.json();
+      if (!ordersResponse.ok || !data.success) throw new Error(data.error || "Could not load orders from PostgreSQL.");
+      if (settingsData.settings?.brandName) setBrandName(settingsData.settings.brandName);
+      setOrders(data.orders || []);
+      setNoteDrafts(Object.fromEntries((data.orders || []).map((order: AdminOrderView) => [order.id, order.orderNotes || ""])));
+      if (data.stockTrigger) setStockTrigger(data.stockTrigger);
+      setMessage(""); setIsError(false);
+    } catch (error) { setMessage(error instanceof Error ? error.message : "Could not load orders."); setIsError(true); }
+    finally { setLoadingOrders(false); }
+  }
+
+  useEffect(() => { void loadOrders(); }, []);
 
   const filteredOrders = orders.filter((o) => {
     if (statusFilter === "ALL") return true;
@@ -158,28 +102,11 @@ export default function AdminOrdersPage() {
       });
 
       const data = await res.json();
-      if (data.success && data.order) {
-        setOrders((prev) =>
-          prev.map((o) => (o.id === orderId ? { ...o, ...data.order } : o))
-        );
-      } else {
-        setOrders((prev) =>
-          prev.map((o) =>
-            o.id === orderId
-              ? {
-                  ...o,
-                  orderStatus: newStatus,
-                  paymentStatus: newStatus === "PAID" ? "PAID" : o.paymentStatus,
-                }
-              : o
-          )
-        );
-      }
-    } catch (e) {
-      console.error(e);
-      setOrders((prev) =>
-        prev.map((o) => (o.id === orderId ? { ...o, orderStatus: newStatus } : o))
-      );
+      if (!res.ok || !data.success || !data.order) throw new Error(data.error || "Order status could not be saved.");
+      setOrders((prev) => prev.map((o) => (o.id === orderId ? { ...o, ...data.order } : o)));
+      setMessage(data.message || "Order status saved."); setIsError(false);
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Order status could not be saved."); setIsError(true);
     } finally {
       setUpdatingId(null);
     }
@@ -187,18 +114,33 @@ export default function AdminOrdersPage() {
 
   const handleStockTriggerChange = async (trigger: "PAID" | "CONFIRMED") => {
     setSettingLoading(true);
-    setStockTrigger(trigger);
     try {
-      await fetch("/api/admin/orders", {
+      const response = await fetch("/api/admin/orders", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ updateStockTrigger: trigger }),
       });
-    } catch (e) {
-      console.error("Failed to update trigger setting:", e);
+      const data = await response.json();
+      if (!response.ok || !data.success) throw new Error(data.error || "Stock trigger could not be saved.");
+      setStockTrigger(data.stockTrigger); setMessage("Stock trigger setting saved."); setIsError(false);
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Stock trigger could not be saved."); setIsError(true);
     } finally {
       setSettingLoading(false);
     }
+  };
+
+  const saveOrderNote = async (orderId: string) => {
+    setUpdatingId(orderId);
+    try {
+      const response = await fetch("/api/admin/orders", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ orderId, orderNotes: noteDrafts[orderId] || "" }) });
+      const data = await response.json();
+      if (!response.ok || !data.success) throw new Error(data.error || "Order note could not be saved.");
+      setOrders((previous) => previous.map((order) => order.id === orderId ? { ...order, ...data.order } : order));
+      setNoteDrafts((previous) => ({ ...previous, [orderId]: data.order.orderNotes || "" }));
+      setMessage(data.message || "Order note saved."); setIsError(false);
+    } catch (error) { setMessage(error instanceof Error ? error.message : "Order note could not be saved."); setIsError(true); }
+    finally { setUpdatingId(null); }
   };
 
   return (
@@ -228,6 +170,7 @@ export default function AdminOrdersPage() {
           </select>
         </div>
       </div>
+      {message && <p role={isError ? "alert" : "status"} className={`rounded p-3 text-sm ${isError ? "bg-red-50 text-red-800" : "bg-emerald-50 text-emerald-800"}`}>{message}</p>}
 
       {/* Filter Tabs */}
       <div className="flex flex-wrap gap-1.5 bg-white p-1 rounded-md border border-stone-200">
@@ -257,7 +200,7 @@ export default function AdminOrdersPage() {
 
       {/* Orders List */}
       <div className="space-y-4">
-        {filteredOrders.length === 0 ? (
+        {loadingOrders ? <p role="status" className="rounded bg-white p-8 text-center text-stone-500">Loading orders from PostgreSQL…</p> : filteredOrders.length === 0 ? (
           <div className="p-12 text-center bg-white rounded-lg border border-stone-200 text-xs text-stone-400">
             No orders found under this filter.
           </div>
@@ -397,6 +340,7 @@ export default function AdminOrdersPage() {
                     <p className="text-stone-600">
                       {order.address}, {order.city}, {order.state}
                     </p>
+                    <label className="block pt-2 text-xs font-semibold text-stone-700">Admin order note<textarea maxLength={2000} value={noteDrafts[order.id] ?? order.orderNotes ?? ""} onChange={(event) => setNoteDrafts((previous) => ({ ...previous, [order.id]: event.target.value }))} className="mt-1 block w-full rounded border bg-white p-2 font-normal" placeholder="Add an internal note…"/><span className="mt-1 flex items-center gap-2"><button disabled={updatingId === order.id} onClick={() => void saveOrderNote(order.id)} className="min-h-10 rounded border bg-white px-3 disabled:opacity-50">{updatingId === order.id ? "Saving…" : "Save note"}</button><span className="font-normal text-stone-500">{(noteDrafts[order.id] || "").length}/2000</span></span></label>
                     <div className="pt-1">
                       <span className={`inline-block text-[10px] font-semibold px-2 py-0.5 rounded ${
                         order.stockDeducted

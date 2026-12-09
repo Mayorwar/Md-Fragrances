@@ -58,11 +58,11 @@ export async function getAdminSession(): Promise<AdminSession | null> {
   return await verifyAdminToken(token);
 }
 
-export function setAdminSessionCookie(token: string) {
+export function setAdminSessionCookie(token: string, isHttps = false) {
   const cookieStore = cookies();
   cookieStore.set(ADMIN_COOKIE_NAME, token, {
     httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
+    secure: isHttps,
     sameSite: "lax",
     path: "/",
     maxAge: 60 * 60 * 24, // 24 hours

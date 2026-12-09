@@ -4,6 +4,8 @@ export interface SeedCategory {
   slug: string;
   description: string;
   imageUrl: string;
+  videoUrl?: string | null;
+  posterUrl?: string | null;
   status: "ACTIVE" | "COMING_SOON" | "HIDDEN";
   displayOrder: number;
 }
@@ -30,7 +32,9 @@ export interface SeedProduct {
   isFeatured: boolean;
   isNew: boolean;
   attributes: Record<string, string>;
-  images: { url: string; altText: string }[];
+  images: { url: string; altText: string; videoUrl?: string | null; posterUrl?: string | null; thumbnailUrl?: string | null }[];
+  seoTitle?: string | null;
+  seoDescription?: string | null;
   variants: SeedVariant[];
 }
 

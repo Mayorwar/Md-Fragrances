@@ -2,24 +2,14 @@ import React from "react";
 import Link from "next/link";
 import { getAdminSession } from "@/lib/auth";
 import { BRAND_CONFIG } from "@/config/brand";
-import {
-  LayoutDashboard,
-  Package,
-  Layers,
-  ShoppingBag,
-  Truck,
-  Settings,
-  ExternalLink,
-  LogOut,
-  ShieldAlert,
-  FileText,
-  Palette,
-  Menu as MenuIcon,
-} from "lucide-react";
+import { getCMS, DEFAULT_BRAND } from "@/lib/cms";
+import { getSiteSettings } from "@/lib/settings";
+import { ExternalLink } from "lucide-react";
 import { AdminLogoutButton } from "@/components/admin/AdminLogoutButton";
+import { AdminSidebarNav } from "@/components/admin/AdminSidebarNav";
 
 export const metadata = {
-  title: `Admin Dashboard | ${BRAND_CONFIG.name}`,
+  title: "Admin Dashboard",
   robots: { index: false, follow: false },
 };
 
@@ -30,81 +20,43 @@ export default async function AdminLayout({
 }) {
   const session = await getAdminSession();
 
-  // If not logged in, render child (which will be the login page)
+  // If not logged in, render child (login page; middleware protects other /admin routes)
   if (!session) {
     return <div className="min-h-screen bg-stone-100">{children}</div>;
   }
 
+  const [settings, brand] = await Promise.all([
+    getSiteSettings().catch(() => null),
+    getCMS("cms_brand", DEFAULT_BRAND).catch(() => DEFAULT_BRAND),
+  ]);
+  const storeName = brand?.name || settings?.brandName || BRAND_CONFIG.name;
+
   return (
-    <div className="min-h-screen bg-stone-100 flex flex-col md:flex-row">
-      {/* Sidebar Navigation */}
-      <aside className="w-full md:w-64 bg-stone-900 text-stone-200 flex-shrink-0 flex flex-col justify-between border-r border-stone-800">
+    <div className="min-h-screen bg-stone-50 flex flex-col md:flex-row">
+      {/* Compact Sidebar Navigation (6 Essential Sections) */}
+      <aside className="w-full md:w-60 bg-[#2B1A10] text-stone-200 flex-shrink-0 flex flex-col justify-between border-r border-white/10">
         <div>
-          {/* Admin Header */}
-          <div className="p-6 border-b border-stone-800">
+          <div className="p-5 border-b border-white/10">
             <Link href="/admin" className="block">
               <span className="font-heading font-extrabold text-lg text-white tracking-tight">
-                {BRAND_CONFIG.name}
+                {storeName}
               </span>
-              <span className="text-[10px] uppercase font-bold tracking-widest text-brand block mt-0.5">
+              <span className="text-[10px] uppercase font-bold tracking-[0.18em] text-brand-200/80 block mt-0.5">
                 Admin Console
               </span>
             </Link>
           </div>
 
-          {/* Navigation Links */}
-          <nav className="p-4 space-y-1 text-xs font-semibold">
-            <Link
-              href="/admin"
-              className="flex items-center gap-3 px-3 py-2.5 rounded-md hover:bg-stone-800 text-stone-300 hover:text-white transition"
-            >
-              <LayoutDashboard className="w-4 h-4 text-brand" /> Dashboard Overview
-            </Link>
-            <Link
-              href="/admin/products"
-              className="flex items-center gap-3 px-3 py-2.5 rounded-md hover:bg-stone-800 text-stone-300 hover:text-white transition"
-            >
-              <Package className="w-4 h-4 text-brand" /> Products & Variants
-            </Link>
-            <Link
-              href="/admin/categories"
-              className="flex items-center gap-3 px-3 py-2.5 rounded-md hover:bg-stone-800 text-stone-300 hover:text-white transition"
-            >
-              <Layers className="w-4 h-4 text-brand" /> Category Manager
-            </Link>
-            <Link
-              href="/admin/orders"
-              className="flex items-center gap-3 px-3 py-2.5 rounded-md hover:bg-stone-800 text-stone-300 hover:text-white transition"
-            >
-              <ShoppingBag className="w-4 h-4 text-brand" /> Orders Pipeline
-            </Link>
-            <Link
-              href="/admin/delivery-fees"
-              className="flex items-center gap-3 px-3 py-2.5 rounded-md hover:bg-stone-800 text-stone-300 hover:text-white transition"
-            >
-              <Truck className="w-4 h-4 text-brand" /> State Shipping Rates
-            </Link>
-            <Link
-              href="/admin/settings"
-              className="flex items-center gap-3 px-3 py-2.5 rounded-md hover:bg-stone-800 text-stone-300 hover:text-white transition"
-            >
-              <Settings className="w-4 h-4 text-brand" /> Hero & Site Settings
-            </Link>
-            <Link href="/admin/homepage" className="flex items-center gap-3 px-3 py-2.5 rounded-md hover:bg-stone-800 text-stone-300 hover:text-white"><LayoutDashboard className="w-4 h-4 text-brand"/> Homepage</Link>
-            <Link href="/admin/navigation" className="flex items-center gap-3 px-3 py-2.5 rounded-md hover:bg-stone-800 text-stone-300 hover:text-white"><MenuIcon className="w-4 h-4 text-brand"/> Navigation</Link>
-            <Link href="/admin/brand" className="flex items-center gap-3 px-3 py-2.5 rounded-md hover:bg-stone-800 text-stone-300 hover:text-white"><Palette className="w-4 h-4 text-brand"/> Brand & Appearance</Link>
-            <Link href="/admin/pages" className="flex items-center gap-3 px-3 py-2.5 rounded-md hover:bg-stone-800 text-stone-300 hover:text-white"><FileText className="w-4 h-4 text-brand"/> Pages</Link>
-          </nav>
+          <AdminSidebarNav />
         </div>
 
-        {/* Footer Actions */}
-        <div className="p-4 border-t border-stone-800 space-y-2 text-xs">
+        <div className="p-3.5 border-t border-white/10 space-y-1.5 text-xs">
           <Link
             href="/"
             target="_blank"
-            className="flex items-center justify-between px-3 py-2 rounded text-stone-400 hover:text-white hover:bg-stone-800 transition"
+            className="flex items-center justify-between px-3.5 py-2.5 rounded-xl text-stone-300 hover:text-white hover:bg-white/10 transition"
           >
-            <span>View Public Storefront</span>
+            <span>View Live Storefront</span>
             <ExternalLink className="w-3.5 h-3.5" />
           </Link>
           <AdminLogoutButton />
@@ -112,8 +64,8 @@ export default async function AdminLayout({
       </aside>
 
       {/* Main Content Pane */}
-      <main className="flex-1 p-6 sm:p-10 overflow-y-auto">
-        <div className="max-w-6xl mx-auto">{children}</div>
+      <main className="flex-1 p-5 sm:p-8 lg:p-10 overflow-y-auto">
+        <div className="max-w-5xl mx-auto">{children}</div>
       </main>
     </div>
   );

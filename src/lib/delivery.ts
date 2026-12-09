@@ -126,6 +126,10 @@ export async function calculateLiveOrderDeliveryFee(params: {
     };
   }
 
+  if (!match.isActive) {
+    throw new Error(`Delivery to ${match.state} is currently unavailable. Please choose another state or self-pickup.`);
+  }
+
   return {
     fee: match.fee,
     isFree: false,

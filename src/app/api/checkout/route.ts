@@ -91,7 +91,15 @@ export async function POST(req: NextRequest) {
     const settings = await getSiteSettings();
 
     // 2. Recalculate ALL prices, variants, and delivery fees on server (NEVER trust client)
-    const calculation = await recalculateServerCheckout(rawItems, state, isPickup);
+    let calculation;
+    try {
+      calculation = await recalculateServerCheckout(rawItems, state, isPickup);
+    } catch (calcErr) {
+      return NextResponse.json(
+        { error: calcErr instanceof Error ? calcErr.message : "Unable to validate cart items or delivery state." },
+        { status: 400 }
+      );
+    }
 
     if (calculation.items.length === 0) {
       return NextResponse.json({ error: "No valid items in cart" }, { status: 400 });

@@ -65,3 +65,28 @@ export async function uploadToCloudinary(
 }
 
 export default cloudinary;
+
+export async function uploadBufferToCloudinary(
+  buffer: Buffer,
+  mimeType: string,
+  folder: string,
+  resourceType: "image" | "video"
+): Promise<UploadResult> {
+  const response = await cloudinary.uploader.upload(
+    `data:${mimeType};base64,${buffer.toString("base64")}`,
+    {
+      folder,
+      resource_type: resourceType,
+      ...(resourceType === "image"
+        ? { transformation: [{ quality: "auto:good" }, { fetch_format: "auto" }, { width: 1600, crop: "limit" }] }
+        : { eager: [{ quality: "auto:good", fetch_format: "mp4", width: 1600, crop: "limit" }], eager_async: false }),
+    }
+  );
+  return {
+    url: response.secure_url,
+    publicId: response.public_id,
+    width: response.width,
+    height: response.height,
+    format: response.format,
+  };
+}

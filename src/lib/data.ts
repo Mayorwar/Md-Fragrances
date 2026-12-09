@@ -54,13 +54,15 @@ export async function getCategories(includeHidden = false): Promise<SeedCategory
           slug: c.slug,
           description: c.description || "",
           imageUrl: c.imageUrl || "",
+          videoUrl: c.videoUrl || "",
+          posterUrl: c.posterUrl || "",
           status: c.status as "ACTIVE" | "COMING_SOON" | "HIDDEN",
           displayOrder: c.displayOrder,
         }));
   } catch (e) {
-    if (production) throw new Error("Category database unavailable.", {cause:e});
+    if (production) throw new Error("Category database unavailable. Check PostgreSQL and DATABASE_URL.", {cause:e});
   }
-  return production ? [] : SEED_CATEGORIES.filter((c) => includeHidden || c.status === "ACTIVE");
+  return SEED_CATEGORIES.filter((c) => includeHidden || c.status === "ACTIVE");
 }
 
 /**
@@ -79,11 +81,31 @@ export async function getProducts(options: ProductFilterOptions = {}) {
   } = options;
 
   const rows = await prisma.product.findMany({
-    where: { isActive: true, ...(categorySlug && categorySlug !== "all" ? { category: { slug: { equals: categorySlug, mode: "insensitive" as const } } } : {}), ...(search?.trim() ? { OR: [{ name: { contains: search.trim(), mode: "insensitive" as const } }, { description: { contains: search.trim(), mode: "insensitive" as const } }] } : {}), ...(minPrice !== undefined || maxPrice !== undefined ? { basePrice: { ...(minPrice !== undefined ? { gte: minPrice } : {}), ...(maxPrice !== undefined ? { lte: maxPrice } : {}) } } : {}), ...(variantValue ? { variants: { some: { value: { equals: variantValue, mode: "insensitive" as const } } } } : {}) },
+    where: {
+      isActive: true,
+      category: {
+        status: "ACTIVE",
+        ...(categorySlug && categorySlug !== "all"
+          ? { slug: { equals: categorySlug, mode: "insensitive" as const } }
+          : {}),
+      },
+      ...(search?.trim()
+        ? { OR: [
+            { name: { contains: search.trim(), mode: "insensitive" as const } },
+            { description: { contains: search.trim(), mode: "insensitive" as const } },
+          ] }
+        : {}),
+      ...(minPrice !== undefined || maxPrice !== undefined
+        ? { basePrice: { ...(minPrice !== undefined ? { gte: minPrice } : {}), ...(maxPrice !== undefined ? { lte: maxPrice } : {}) } }
+        : {}),
+      ...(variantValue
+        ? { variants: { some: { value: { equals: variantValue, mode: "insensitive" as const } } } }
+        : {}),
+    },
     include: { category: true, images: { orderBy: { displayOrder: "asc" } }, variants: { orderBy: { createdAt: "asc" } } },
     orderBy: sort === "price_asc" ? { basePrice: "asc" } : sort === "price_desc" ? { basePrice: "desc" } : sort === "featured" ? [{ isFeatured: "desc" }, { createdAt: "desc" }] : { createdAt: "desc" },
   });
-  let list: SeedProduct[] = rows.map(p => ({ id:p.id,name:p.name,slug:p.slug,description:p.description,categorySlug:p.category.slug,basePrice:p.basePrice,compareAtPrice:p.compareAtPrice ?? undefined,totalStock:p.totalStock,isActive:p.isActive,isFeatured:p.isFeatured,isNew:p.isNew,attributes:(p.attributes as Record<string,string>)||{},images:p.images.map(i=>({url:i.url,altText:i.altText||p.name})),variants:p.variants.map(v=>({id:v.id,name:v.name,value:v.value,price:v.price,stock:v.stock,sku:v.sku||""})) }));
+  let list: SeedProduct[] = rows.map(p => ({ id:p.id,name:p.name,slug:p.slug,description:p.description,categorySlug:p.category.slug,basePrice:p.basePrice,compareAtPrice:p.compareAtPrice ?? undefined,totalStock:p.totalStock,isActive:p.isActive,isFeatured:p.isFeatured,isNew:p.isNew,attributes:(p.attributes as Record<string,string>)||{},seoTitle:p.seoTitle,seoDescription:p.seoDescription,images:p.images.map(i=>({url:i.url,altText:i.altText||p.name,videoUrl:i.videoUrl,posterUrl:i.posterUrl,thumbnailUrl:i.thumbnailUrl})),variants:p.variants.map(v=>({id:v.id,name:v.name,value:v.value,price:v.price,stock:v.stock,sku:v.sku||""})) }));
 
   // Category filter
   if (categorySlug && categorySlug !== "all") {
@@ -147,44 +169,54 @@ export async function getProducts(options: ProductFilterOptions = {}) {
  * Fetch single product by slug
  */
 export async function getProductBySlug(slug: string): Promise<SeedProduct | null> {
-  {
-    try {
-      const p = await prisma.product.findUnique({
-        where: { slug, isActive: true },
-        include: {
-          category: true,
-          images: { orderBy: { displayOrder: "asc" } },
-          variants: { orderBy: { createdAt: "asc" } },
-        },
-      });
-      if (p) {
-        return {
-          id: p.id,
-          name: p.name,
-          slug: p.slug,
-          description: p.description,
-          categorySlug: p.category.slug,
-          basePrice: p.basePrice,
-          compareAtPrice: p.compareAtPrice ?? undefined,
-          totalStock: p.totalStock,
-          isActive: p.isActive,
-          isFeatured: p.isFeatured,
-          isNew: p.isNew,
-          attributes: (p.attributes as Record<string, string>) || {},
-          images: p.images.map((img) => ({ url: img.url, altText: img.altText || p.name })),
-          variants: p.variants.map((v) => ({
-            id: v.id,
-            name: v.name,
-            value: v.value,
-            price: v.price,
-            stock: v.stock,
-            sku: v.sku || "",
-          })),
-        };
-      }
-    } catch (e) {
-      throw e;
+  try {
+    const p = await prisma.product.findFirst({
+      where: {
+        slug: { equals: slug.trim(), mode: "insensitive" },
+        isActive: true,
+        category: { status: "ACTIVE" },
+      },
+      include: {
+        category: true,
+        images: { orderBy: { displayOrder: "asc" } },
+        variants: { orderBy: { createdAt: "asc" } },
+      },
+    });
+    if (p) {
+      return {
+        id: p.id,
+        name: p.name,
+        slug: p.slug,
+        description: p.description,
+        categorySlug: p.category.slug,
+        basePrice: p.basePrice,
+        compareAtPrice: p.compareAtPrice ?? undefined,
+        totalStock: p.totalStock,
+        isActive: p.isActive,
+        isFeatured: p.isFeatured,
+        isNew: p.isNew,
+        attributes: (p.attributes as Record<string, string>) || {},
+        seoTitle: p.seoTitle,
+        seoDescription: p.seoDescription,
+        images: p.images.map((img) => ({
+          url: img.url,
+          altText: img.altText || p.name,
+          videoUrl: img.videoUrl,
+          posterUrl: img.posterUrl,
+          thumbnailUrl: img.thumbnailUrl,
+        })),
+        variants: p.variants.map((v) => ({
+          id: v.id,
+          name: v.name,
+          value: v.value,
+          price: v.price,
+          stock: v.stock,
+          sku: v.sku || "",
+        })),
+      };
     }
+  } catch (e) {
+    throw e;
   }
   return null;
 }
@@ -220,22 +252,32 @@ export async function recalculateServerCheckout(
     if (!item.productId || item.quantity <= 0) continue;
 
     const row = await prisma.product.findFirst({ where: { OR: [{ id: item.productId }, { slug: item.productId }] }, include: { category: true, images: { orderBy: { displayOrder: "asc" } }, variants: true } });
-    const product: SeedProduct | undefined = row ? { id:row.id,name:row.name,slug:row.slug,description:row.description,categorySlug:row.category.slug,basePrice:row.basePrice,compareAtPrice:row.compareAtPrice??undefined,totalStock:row.totalStock,isActive:row.isActive,isFeatured:row.isFeatured,isNew:row.isNew,attributes:(row.attributes as Record<string,string>)||{},images:row.images.map(i=>({url:i.url,altText:i.altText||row.name})),variants:row.variants.map(v=>({id:v.id,name:v.name,value:v.value,price:v.price,stock:v.stock,sku:v.sku||""})) } : undefined;
-    if (!product || !product.isActive) {
+    const product: SeedProduct | undefined = row ? { id:row.id,name:row.name,slug:row.slug,description:row.description,categorySlug:row.category.slug,basePrice:row.basePrice,compareAtPrice:row.compareAtPrice??undefined,totalStock:row.totalStock,isActive:row.isActive,isFeatured:row.isFeatured,isNew:row.isNew,attributes:(row.attributes as Record<string,string>)||{},seoTitle:row.seoTitle,seoDescription:row.seoDescription,images:row.images.map(i=>({url:i.url,altText:i.altText||row.name,videoUrl:i.videoUrl,posterUrl:i.posterUrl,thumbnailUrl:i.thumbnailUrl})),variants:row.variants.map(v=>({id:v.id,name:v.name,value:v.value,price:v.price,stock:v.stock,sku:v.sku||""})) } : undefined;
+    if (!product || !product.isActive || row?.category.status !== "ACTIVE") {
       throw new Error(`Product ${item.productId} is no longer available.`);
     }
 
     let unitPrice = product.basePrice;
     let variantLabel: string | null = null;
     let variantId = item.variantId;
+    let availableStock = product.totalStock;
 
     if (item.variantId) {
       const variant = product.variants.find((v) => v.id === item.variantId || v.value === item.variantId);
-      if (variant) {
-        unitPrice = variant.price;
-        variantLabel = `${variant.name}: ${variant.value}`;
-        variantId = variant.id;
+      if (!variant) {
+        throw new Error(`The selected option for ${product.name} is no longer available.`);
       }
+      unitPrice = variant.price;
+      variantLabel = `${variant.name}: ${variant.value}`;
+      variantId = variant.id;
+      availableStock = variant.stock;
+    }
+
+    if (availableStock <= 0) {
+      throw new Error(`${product.name}${variantLabel ? ` (${variantLabel})` : ""} is currently out of stock.`);
+    }
+    if (item.quantity > availableStock) {
+      throw new Error(`Only ${availableStock} unit(s) of ${product.name}${variantLabel ? ` (${variantLabel})` : ""} available in stock.`);
     }
 
     const itemTotal = unitPrice * item.quantity;

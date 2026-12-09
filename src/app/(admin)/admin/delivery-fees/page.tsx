@@ -35,6 +35,8 @@ export default function AdminDeliveryFeesPage() {
   const [bulkFee, setBulkFee] = useState<string>("");
   const [bulkLoading, setBulkLoading] = useState(false);
   const [bulkMessage, setBulkMessage] = useState<string | null>(null);
+  const [pageMessage, setPageMessage] = useState("");
+  const [isError, setIsError] = useState(false);
 
   // CSV Import state
   const [showCsvBox, setShowCsvBox] = useState(false);
@@ -56,11 +58,10 @@ export default function AdminDeliveryFeesPage() {
       setLoading(true);
       const res = await fetch("/api/admin/delivery-fees");
       const data = await res.json();
-      if (data.fees) {
-        setFees(data.fees);
-      }
-    } catch (e) {
-      console.error("Error loading delivery fees:", e);
+      if (!res.ok || !data.fees) throw new Error(data.error || "Could not load delivery fees from PostgreSQL.");
+      setFees(data.fees); setPageMessage(""); setIsError(false);
+    } catch (error) {
+      setPageMessage(error instanceof Error ? error.message : "Could not load delivery fees."); setIsError(true);
     } finally {
       setLoading(false);
     }
@@ -99,18 +100,12 @@ export default function AdminDeliveryFeesPage() {
         }),
       });
 
-      if (res.ok) {
-        setFees((prev) =>
-          prev.map((f) =>
-            f.state === stateName
-              ? { ...f, fee: editFee, estimatedDays: editDays }
-              : f
-          )
-        );
-        setEditingState(null);
-      }
-    } catch (e) {
-      console.error("Error saving fee:", e);
+      const data = await res.json();
+      if (!res.ok || !data.success) throw new Error(data.error || "Delivery fee could not be saved.");
+      setFees((prev) => prev.map((f) => f.state === stateName ? data.fee : f));
+      setEditingState(null); setPageMessage(`${stateName} delivery fee saved.`); setIsError(false);
+    } catch (error) {
+      setPageMessage(error instanceof Error ? error.message : "Delivery fee could not be saved."); setIsError(true);
     } finally {
       setSavingId(null);
     }
@@ -129,13 +124,12 @@ export default function AdminDeliveryFeesPage() {
         }),
       });
 
-      if (res.ok) {
-        setFees((prev) =>
-          prev.map((f) => (f.state === item.state ? { ...f, isActive: newActive } : f))
-        );
-      }
-    } catch (e) {
-      console.error("Error toggling active:", e);
+      const data = await res.json();
+      if (!res.ok || !data.success) throw new Error(data.error || "Delivery state visibility could not be saved.");
+      setFees((prev) => prev.map((f) => f.state === item.state ? data.fee : f));
+      setPageMessage(`${item.state} delivery visibility saved.`); setIsError(false);
+    } catch (error) {
+      setPageMessage(error instanceof Error ? error.message : "Delivery state visibility could not be saved."); setIsError(true);
     } finally {
       setSavingId(null);
     }
@@ -167,10 +161,11 @@ export default function AdminDeliveryFeesPage() {
         setBulkMessage(`Updated standard fee to ${formatNaira(feeNum)} for ${selectedStates.length} states.`);
         setBulkFee("");
         setSelectedStates([]);
+        setPageMessage(data.message || "Bulk delivery fees saved."); setIsError(false);
         setTimeout(() => setBulkMessage(null), 4000);
-      }
-    } catch (e) {
-      console.error(e);
+      } else throw new Error(data.error || "Bulk delivery fees could not be saved.");
+    } catch (error) {
+      setPageMessage(error instanceof Error ? error.message : "Bulk delivery fees could not be saved."); setIsError(true);
     } finally {
       setBulkLoading(false);
     }
@@ -190,16 +185,18 @@ export default function AdminDeliveryFeesPage() {
           isActive: active,
         }),
       });
-      if (res.ok) {
+      const data = await res.json();
+      if (res.ok && data.success) {
         setFees((prev) =>
           prev.map((f) =>
             selectedStates.includes(f.state) ? { ...f, isActive: active } : f
           )
         );
         setSelectedStates([]);
-      }
-    } catch (e) {
-      console.error(e);
+        setPageMessage("Delivery visibility changes saved."); setIsError(false);
+      } else throw new Error(data.error || "Delivery visibility changes could not be saved.");
+    } catch (error) {
+      setPageMessage(error instanceof Error ? error.message : "Delivery visibility changes could not be saved."); setIsError(true);
     } finally {
       setBulkLoading(false);
     }
@@ -231,8 +228,8 @@ export default function AdminDeliveryFeesPage() {
       } else if (data.errors) {
         setCsvErrors(data.errors);
       }
-    } catch (err) {
-      console.error("CSV import error:", err);
+    } catch (error) {
+      setPageMessage(error instanceof Error ? error.message : "CSV import failed."); setIsError(true);
     } finally {
       setCsvLoading(false);
     }
@@ -266,6 +263,8 @@ export default function AdminDeliveryFeesPage() {
           </button>
         </div>
       </div>
+
+      {pageMessage && <p role={isError ? "alert" : "status"} className={`rounded p-3 text-sm ${isError ? "bg-red-50 text-red-800" : "bg-emerald-50 text-emerald-800"}`}>{pageMessage}</p>}
 
       {bulkMessage && (
         <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-md text-xs text-emerald-800 flex items-center gap-2">

@@ -4,5 +4,9 @@ node_modules/
 .pg-init-password.tmp
 .env
 .env.*
+!.env.example
 public/uploads/
+uploads/
 server.log
+backups/
+.lighthouse-*.json

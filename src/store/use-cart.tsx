@@ -65,6 +65,10 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const toggleCart = () => setIsOpen((prev) => !prev);
 
   const addItem = (item: Omit<CartItem, "quantity">, quantity = 1) => {
+    if (typeof item.maxStock === "number" && item.maxStock <= 0) {
+      return;
+    }
+    const safeQuantity = Math.max(1, quantity);
     setItems((prev) => {
       const index = prev.findIndex(
         (i) => i.productId === item.productId && (i.variantId || null) === (item.variantId || null)
@@ -72,15 +76,19 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
       if (index > -1) {
         const next = [...prev];
-        const newQty = next[index].quantity + quantity;
+        const newQty = next[index].quantity + safeQuantity;
+        const cap = typeof item.maxStock === "number" ? item.maxStock : next[index].maxStock;
         next[index] = {
           ...next[index],
-          quantity: item.maxStock ? Math.min(newQty, item.maxStock) : newQty,
+          maxStock: cap,
+          quantity: typeof cap === "number" ? Math.min(newQty, cap) : newQty,
         };
         return next;
       }
 
-      return [...prev, { ...item, quantity }];
+      const initialQty =
+        typeof item.maxStock === "number" ? Math.min(safeQuantity, item.maxStock) : safeQuantity;
+      return [...prev, { ...item, quantity: initialQty }];
     });
     setIsOpen(true);
   };
@@ -108,7 +116,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         if (i.productId === productId && (i.variantId || null) === (variantId || null)) {
           return {
             ...i,
-            quantity: i.maxStock ? Math.min(quantity, i.maxStock) : quantity,
+            quantity: typeof i.maxStock === "number" ? Math.min(quantity, Math.max(1, i.maxStock)) : quantity,
           };
         }
         return i;

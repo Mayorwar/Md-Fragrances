@@ -37,13 +37,13 @@ export const metadata: Metadata = {
   },
   description: BRAND_CONFIG.description,
   keywords: [
-    "fragrances Nigeria",
-    "perfumes Lagos",
-    "lifestyle store",
-    "luxury perfumes",
+    "perfumes Nigeria",
+    "luxury fragrances Lagos",
+    "extrait de parfum Nigeria",
+    "oud perfumes",
+    "long lasting perfumes",
+    "MD Fragrances",
     "MD Store",
-    "watches Nigeria",
-    "executive wear",
   ],
   authors: [{ name: BRAND_CONFIG.name }],
   openGraph: {
@@ -94,6 +94,7 @@ export default async function RootLayout({
     }
   }
   const [settings, brand] = await Promise.all([getSiteSettings(), getCMS("cms_brand", DEFAULT_BRAND)]);
+  const effectiveBrandName = brand?.name || settings.brandName;
 
   return (
     <html lang="en" className={`${inter.variable} ${jakarta.variable}`} style={{"--brand-accent":brand.accent,"--font-selected":brand.font==="Inter"?"var(--font-inter)":"var(--font-jakarta)"} as React.CSSProperties}>
@@ -105,9 +106,9 @@ export default async function RootLayout({
             __html: JSON.stringify({
               "@context": "https://schema.org",
               "@type": "OnlineStore",
-              name: settings.brandName,
+              name: effectiveBrandName,
               description: settings.tagline || BRAND_CONFIG.description,
-              url: "https://mdstore.ng",
+              url: process.env.NEXT_PUBLIC_SITE_URL || "https://mdstore.ng",
               telephone: settings.supportPhone,
               email: settings.supportEmail,
               address: {
@@ -122,7 +123,7 @@ export default async function RootLayout({
           }}
         />
       </head>
-      <body className="min-h-screen flex flex-col bg-surface-subtle text-surface-text selection:bg-brand-100 selection:text-brand-900">
+      <body className="min-h-screen flex flex-col text-surface-text selection:bg-brand-100 selection:text-brand-900">
         <CartProvider>
           {children}
           <CartDrawer />

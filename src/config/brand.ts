@@ -7,8 +7,8 @@ export const BRAND_CONFIG = {
   name: "MD Store",
   legalName: "MD Store Nigeria Ltd",
   shortName: "MD",
-  tagline: "Timeless Essentials. Effortless Style.",
-  description: "Curated collection of premium fragrances, fine accessories, and everyday luxury essentials tailored for modern Nigeria.",
+  tagline: "Signature Scents. Crafted to Linger.",
+  description: "Fine perfumery and long-lasting extraits crafted for presence, elegance, and warm climates across Nigeria.",
   
   // Market & Currency
   market: "Nigeria",
@@ -52,8 +52,8 @@ export const BRAND_CONFIG = {
   },
 
   seo: {
-    defaultTitle: "MD Store — Modern Lifestyle, Fragrances & Accessories",
-    titleTemplate: "%s | MD Store",
+    defaultTitle: "MD Fragrances — Fine Perfumery & Luxury Scents",
+    titleTemplate: "%s | MD Fragrances",
     openGraphImage: "",
   },
 } as const;

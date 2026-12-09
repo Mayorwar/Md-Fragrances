@@ -67,7 +67,10 @@ export async function POST(req: NextRequest) {
       authenticatedAt: Date.now(),
     });
 
-    setAdminSessionCookie(token);
+    const isHttps =
+      req.headers.get("x-forwarded-proto") === "https" ||
+      req.nextUrl.protocol === "https:";
+    setAdminSessionCookie(token, isHttps);
 
     return NextResponse.json({
       success: true,

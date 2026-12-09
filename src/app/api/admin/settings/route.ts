@@ -12,6 +12,34 @@ import { z } from "zod";
 
 export const dynamic = "force-dynamic";
 
+const optStr = (max: number) => z.string().max(max).nullable().optional();
+const settingsInput = z.object({
+  id: z.string().optional(),
+  createdAt: z.union([z.string(), z.date()]).optional(),
+  updatedAt: z.union([z.string(), z.date()]).optional(),
+  brandName: z.string().trim().min(1).max(100).optional(),
+  tagline: optStr(300),
+  supportPhone: optStr(40),
+  whatsappNumber: optStr(40),
+  generalWhatsAppMessage: optStr(1000),
+  productWhatsAppTemplate: optStr(2000),
+  supportEmail: optStr(254),
+  address: optStr(500),
+  businessHours: optStr(300),
+  instagram: optStr(500),
+  twitter: optStr(500),
+  tiktok: optStr(500),
+  freeDeliveryThreshold: z.coerce.number().finite().nonnegative().optional(),
+  enableFreeDelivery: z.boolean().optional(),
+  enablePickup: z.boolean().optional(),
+  pickupAddress: optStr(500),
+  pickupFee: z.coerce.number().finite().nonnegative().optional(),
+  bankName: optStr(160),
+  accountNumber: optStr(80),
+  accountName: optStr(160),
+  paymentNote: optStr(1000),
+});
+
 export async function GET() {
   const session = await getAdminSession();
   if (!session) {
@@ -39,21 +67,20 @@ export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
 
-    const messages = z.object({
-      generalWhatsAppMessage: z.string().min(1).max(1000).optional(),
-      productWhatsAppTemplate: z.string().min(1).max(2000).optional(),
-    }).safeParse(body);
-    if (!messages.success) return NextResponse.json({error:messages.error.issues[0]?.message||"Invalid WhatsApp message template"},{status:400});
-
-    // Check if it's the legacy key-value update (for hero_banner)
-    if (body.key && body.value) {
+    if (body && typeof body === "object" && "key" in body) {
+      const legacy = z.object({ key: z.string().trim().min(1).max(120), value: z.string().max(100_000) }).safeParse(body);
+      if (!legacy.success) return NextResponse.json({ error: legacy.error.issues[0]?.message || "Invalid setting." }, { status: 400 });
       const setting = await prisma.siteSetting.upsert({
-        where: { key: body.key },
-        update: { value: body.value },
-        create: { key: body.key, value: body.value },
+        where: { key: legacy.data.key },
+        update: { value: legacy.data.value },
+        create: { key: legacy.data.key, value: legacy.data.value },
       });
+      revalidatePath("/", "layout");
       return NextResponse.json({ success: true, setting });
     }
+
+    const parsed = settingsInput.safeParse(body);
+    if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message || "Invalid settings." }, { status: 400 });
 
     // Otherwise it's a SiteSettings object update
     const {
@@ -78,7 +105,7 @@ export async function POST(req: NextRequest) {
       accountNumber,
       accountName,
       paymentNote,
-    } = body;
+    } = parsed.data;
 
     // 1. Validation: Email
     if (supportEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(supportEmail.trim())) {
@@ -105,8 +132,8 @@ export async function POST(req: NextRequest) {
       ...(tagline ? { tagline: tagline.trim() } : {}),
       ...(supportPhone ? { supportPhone: supportPhone.trim() } : {}),
       whatsappNumber: cleanedWa,
-      generalWhatsAppMessage: messages.data.generalWhatsAppMessage?.trim() || "Hello {brand}, I would like to place an order. Please help me.",
-      productWhatsAppTemplate: messages.data.productWhatsAppTemplate?.trim() || "Hello {brand}, I would like to order: {product}, {variant}, quantity {quantity}, price ₦{price}. Link: {link}",
+      generalWhatsAppMessage: generalWhatsAppMessage?.trim() || "Hello {brand}, I would like to place an order. Please help me.",
+      productWhatsAppTemplate: productWhatsAppTemplate?.trim() || "Hello {brand}, I would like to order: {product}, {variant}, quantity {quantity}, price ₦{price}. Link: {link}",
       ...(supportEmail ? { supportEmail: supportEmail.trim().toLowerCase() } : {}),
       ...(address ? { address: address.trim() } : {}),
       ...(businessHours ? { businessHours: businessHours.trim() } : {}),
@@ -135,6 +162,16 @@ export async function POST(req: NextRequest) {
           ...updatePayload,
         },
       });
+      // Keep cms_brand.name synchronized when brandName is updated in Settings
+      if (updatePayload.brandName) {
+        const existingBrand = await prisma.siteSetting.findUnique({ where: { key: "cms_brand" } });
+        if (existingBrand && existingBrand.value && typeof existingBrand.value === "object") {
+          await prisma.siteSetting.update({
+            where: { key: "cms_brand" },
+            data: { value: { ...(existingBrand.value as Record<string, unknown>), name: updatePayload.brandName } },
+          });
+        }
+      }
       updatedRow = {
         ...saved,
         freeDeliveryThreshold: saved.freeDeliveryThreshold ?? 100000,

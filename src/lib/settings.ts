@@ -1,6 +1,5 @@
 import prisma from "@/lib/prisma";
 import { BRAND_CONFIG } from "@/config/brand";
-import { unstable_cache } from "next/cache";
 
 export interface SiteSettingsData {
   id: string;
@@ -184,15 +183,12 @@ async function fetchSettingsFromDatabase(): Promise<SiteSettingsData> {
 }
 
 /**
- * Server-side cached helper to retrieve active site settings
+ * Server-side helper to retrieve live active site settings directly from PostgreSQL
+ * (Local Postgres primary-key lookup is <1ms and guarantees instant admin updates on refresh.)
  */
-export const getSiteSettings = unstable_cache(
-  async (): Promise<SiteSettingsData> => {
-    return fetchSettingsFromDatabase();
-  },
-  ["site-settings-key"],
-  { tags: ["site-settings"], revalidate: 60 }
-);
+export async function getSiteSettings(): Promise<SiteSettingsData> {
+  return fetchSettingsFromDatabase();
+}
 
 /**
  * In-memory fallback updater if DB is not connected
