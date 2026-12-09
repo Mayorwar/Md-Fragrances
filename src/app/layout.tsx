@@ -7,6 +7,7 @@ import { CartDrawer } from "@/components/cart/CartDrawer";
 import { getSiteSettings } from "@/lib/settings";
 import { getCMS, DEFAULT_BRAND } from "@/lib/cms";
 import prisma from "@/lib/prisma";
+import { ensureDatabaseReady } from "@/lib/db-bootstrap";
 
 export const dynamic = "force-dynamic";
 
@@ -81,7 +82,9 @@ export default async function RootLayout({
   if (process.env.NODE_ENV === "production") {
     try {
       await prisma.$queryRaw`SELECT 1`;
-    } catch {
+      await ensureDatabaseReady();
+    } catch (err) {
+      console.error("[RootLayout] Database check/bootstrap failed:", err);
       return (
         <html lang="en"><body className="min-h-screen bg-stone-100 text-stone-900">
           <main className="max-w-2xl mx-auto px-6 py-24">
@@ -91,6 +94,12 @@ export default async function RootLayout({
           </main>
         </body></html>
       );
+    }
+  } else {
+    try {
+      await ensureDatabaseReady();
+    } catch {
+      // Dev fallback
     }
   }
   const [settings, brand] = await Promise.all([getSiteSettings(), getCMS("cms_brand", DEFAULT_BRAND)]);

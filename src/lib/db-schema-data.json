@@ -1,0 +1,278 @@
+{
+  "ddlStatements": [
+    "DO $$ BEGIN CREATE TYPE \"CategoryStatus\" AS ENUM ('ACTIVE', 'COMING_SOON', 'HIDDEN'); EXCEPTION WHEN duplicate_object THEN NULL; END $$;",
+    "DO $$ BEGIN CREATE TYPE \"OrderStatus\" AS ENUM ('PENDING', 'PENDING_WHATSAPP', 'CONFIRMED', 'PAID', 'PROCESSING', 'SHIPPED', 'DELIVERED', 'CANCELLED'); EXCEPTION WHEN duplicate_object THEN NULL; END $$;",
+    "DO $$ BEGIN CREATE TYPE \"PaymentStatus\" AS ENUM ('PENDING', 'PAID', 'FAILED'); EXCEPTION WHEN duplicate_object THEN NULL; END $$;",
+    "DO $$ BEGIN CREATE TYPE \"OrderChannel\" AS ENUM ('PAYSTACK', 'WHATSAPP'); EXCEPTION WHEN duplicate_object THEN NULL; END $$;",
+    "CREATE TABLE IF NOT EXISTS \"Category\" (\"id\" TEXT NOT NULL, \"name\" TEXT NOT NULL, \"slug\" TEXT NOT NULL, \"description\" TEXT, \"imageUrl\" TEXT, \"videoUrl\" TEXT, \"posterUrl\" TEXT, \"status\" \"CategoryStatus\" NOT NULL DEFAULT 'ACTIVE', \"displayOrder\" INTEGER NOT NULL DEFAULT 0, \"createdAt\" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP, \"updatedAt\" TIMESTAMP(3) NOT NULL, CONSTRAINT \"Category_pkey\" PRIMARY KEY (\"id\"));",
+    "CREATE TABLE IF NOT EXISTS \"Product\" (\"id\" TEXT NOT NULL, \"name\" TEXT NOT NULL, \"slug\" TEXT NOT NULL, \"description\" TEXT NOT NULL, \"categoryId\" TEXT NOT NULL, \"basePrice\" DOUBLE PRECISION NOT NULL, \"compareAtPrice\" DOUBLE PRECISION, \"totalStock\" INTEGER NOT NULL DEFAULT 0, \"isActive\" BOOLEAN NOT NULL DEFAULT true, \"isFeatured\" BOOLEAN NOT NULL DEFAULT false, \"isNew\" BOOLEAN NOT NULL DEFAULT false, \"attributes\" JSONB, \"seoTitle\" TEXT, \"seoDescription\" TEXT, \"createdAt\" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP, \"updatedAt\" TIMESTAMP(3) NOT NULL, CONSTRAINT \"Product_pkey\" PRIMARY KEY (\"id\"));",
+    "CREATE TABLE IF NOT EXISTS \"ProductImage\" (\"id\" TEXT NOT NULL, \"productId\" TEXT NOT NULL, \"url\" TEXT NOT NULL, \"videoUrl\" TEXT, \"posterUrl\" TEXT, \"thumbnailUrl\" TEXT, \"altText\" TEXT, \"displayOrder\" INTEGER NOT NULL DEFAULT 0, \"createdAt\" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP, CONSTRAINT \"ProductImage_pkey\" PRIMARY KEY (\"id\"));",
+    "CREATE TABLE IF NOT EXISTS \"ProductVariant\" (\"id\" TEXT NOT NULL, \"productId\" TEXT NOT NULL, \"name\" TEXT NOT NULL, \"value\" TEXT NOT NULL, \"price\" DOUBLE PRECISION NOT NULL, \"stock\" INTEGER NOT NULL DEFAULT 0, \"sku\" TEXT, \"createdAt\" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP, \"updatedAt\" TIMESTAMP(3) NOT NULL, CONSTRAINT \"ProductVariant_pkey\" PRIMARY KEY (\"id\"));",
+    "CREATE TABLE IF NOT EXISTS \"DeliveryFee\" (\"id\" TEXT NOT NULL, \"state\" TEXT NOT NULL, \"zone\" TEXT NOT NULL, \"fee\" DOUBLE PRECISION NOT NULL, \"estimatedDays\" TEXT NOT NULL DEFAULT '2-4 business days', \"isActive\" BOOLEAN NOT NULL DEFAULT true, \"createdAt\" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP, \"updatedAt\" TIMESTAMP(3) NOT NULL, CONSTRAINT \"DeliveryFee_pkey\" PRIMARY KEY (\"id\"));",
+    "CREATE TABLE IF NOT EXISTS \"Order\" (\"id\" TEXT NOT NULL, \"orderNumber\" TEXT NOT NULL, \"customerName\" TEXT NOT NULL, \"customerEmail\" TEXT, \"customerPhone\" TEXT NOT NULL, \"address\" TEXT NOT NULL, \"state\" TEXT NOT NULL, \"city\" TEXT NOT NULL, \"orderNotes\" TEXT, \"subtotal\" DOUBLE PRECISION NOT NULL, \"deliveryFee\" DOUBLE PRECISION NOT NULL, \"totalAmount\" DOUBLE PRECISION NOT NULL, \"paymentStatus\" \"PaymentStatus\" NOT NULL DEFAULT 'PENDING', \"orderStatus\" \"OrderStatus\" NOT NULL DEFAULT 'PENDING_WHATSAPP', \"paymentReference\" TEXT, \"channel\" \"OrderChannel\" NOT NULL DEFAULT 'WHATSAPP', \"stockDeducted\" BOOLEAN NOT NULL DEFAULT false, \"createdAt\" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP, \"updatedAt\" TIMESTAMP(3) NOT NULL, CONSTRAINT \"Order_pkey\" PRIMARY KEY (\"id\"));",
+    "CREATE TABLE IF NOT EXISTS \"OrderItem\" (\"id\" TEXT NOT NULL, \"orderId\" TEXT NOT NULL, \"productId\" TEXT NOT NULL, \"variantId\" TEXT, \"productName\" TEXT NOT NULL, \"variantLabel\" TEXT, \"unitPrice\" DOUBLE PRECISION NOT NULL, \"quantity\" INTEGER NOT NULL, \"totalPrice\" DOUBLE PRECISION NOT NULL, \"createdAt\" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP, CONSTRAINT \"OrderItem_pkey\" PRIMARY KEY (\"id\"));",
+    "CREATE TABLE IF NOT EXISTS \"SiteSetting\" (\"id\" TEXT NOT NULL, \"key\" TEXT NOT NULL, \"value\" JSONB NOT NULL, \"updatedAt\" TIMESTAMP(3) NOT NULL, CONSTRAINT \"SiteSetting_pkey\" PRIMARY KEY (\"id\"));",
+    "CREATE TABLE IF NOT EXISTS \"SiteSettings\" (\"id\" TEXT NOT NULL DEFAULT 'default', \"brandName\" TEXT NOT NULL DEFAULT 'MD Fragrances', \"tagline\" TEXT NOT NULL DEFAULT 'Signature Scents. Crafted to Linger.', \"supportPhone\" TEXT NOT NULL DEFAULT '+234 913 866 7359', \"whatsappNumber\" TEXT NOT NULL DEFAULT '2349138667359', \"generalWhatsAppMessage\" TEXT NOT NULL DEFAULT 'Hello {brand}, I would like to place an order. Please help me.', \"productWhatsAppTemplate\" TEXT NOT NULL DEFAULT 'Hello {brand}, I would like to order: {product}, {variant}, quantity {quantity}, price ₦{price}. Link: {link}', \"supportEmail\" TEXT NOT NULL DEFAULT 'mayorsdeck83@gmail.com', \"address\" TEXT NOT NULL DEFAULT 'Lagos, Nigeria', \"businessHours\" TEXT NOT NULL DEFAULT 'Monday – Saturday: 9:00 AM – 6:00 PM WAT', \"instagram\" TEXT NOT NULL DEFAULT 'https://instagram.com/mdstore_ng', \"twitter\" TEXT NOT NULL DEFAULT 'https://twitter.com/mdstore_ng', \"tiktok\" TEXT NOT NULL DEFAULT 'https://tiktok.com/@mdstore_ng', \"freeDeliveryThreshold\" DOUBLE PRECISION NOT NULL DEFAULT 100000, \"enableFreeDelivery\" BOOLEAN NOT NULL DEFAULT false, \"enablePickup\" BOOLEAN NOT NULL DEFAULT false, \"pickupAddress\" TEXT NOT NULL DEFAULT 'MD Fragrances Hub, Lagos, Nigeria', \"pickupFee\" DOUBLE PRECISION NOT NULL DEFAULT 0, \"bankName\" TEXT NOT NULL DEFAULT 'Guaranty Trust Bank (GTBank)', \"accountNumber\" TEXT NOT NULL DEFAULT '0123456789', \"accountName\" TEXT NOT NULL DEFAULT 'MD Store Nigeria Ltd', \"paymentNote\" TEXT NOT NULL DEFAULT 'Pay by bank transfer after we confirm your order and delivery fee on WhatsApp.', \"createdAt\" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP, \"updatedAt\" TIMESTAMP(3) NOT NULL, CONSTRAINT \"SiteSettings_pkey\" PRIMARY KEY (\"id\"));",
+    "CREATE TABLE IF NOT EXISTS \"AdminUser\" (\"id\" TEXT NOT NULL, \"email\" TEXT NOT NULL, \"passwordHash\" TEXT NOT NULL, \"name\" TEXT NOT NULL DEFAULT 'Admin', \"role\" TEXT NOT NULL DEFAULT 'superadmin', \"createdAt\" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP, \"updatedAt\" TIMESTAMP(3) NOT NULL, CONSTRAINT \"AdminUser_pkey\" PRIMARY KEY (\"id\"));",
+    "CREATE UNIQUE INDEX IF NOT EXISTS \"Category_slug_key\" ON \"Category\"(\"slug\");",
+    "CREATE INDEX IF NOT EXISTS \"Category_status_idx\" ON \"Category\"(\"status\");",
+    "CREATE UNIQUE INDEX IF NOT EXISTS \"Product_slug_key\" ON \"Product\"(\"slug\");",
+    "CREATE INDEX IF NOT EXISTS \"Product_categoryId_isActive_idx\" ON \"Product\"(\"categoryId\", \"isActive\");",
+    "CREATE INDEX IF NOT EXISTS \"Product_isFeatured_isActive_idx\" ON \"Product\"(\"isFeatured\", \"isActive\");",
+    "CREATE INDEX IF NOT EXISTS \"ProductImage_productId_idx\" ON \"ProductImage\"(\"productId\");",
+    "CREATE INDEX IF NOT EXISTS \"ProductVariant_productId_idx\" ON \"ProductVariant\"(\"productId\");",
+    "CREATE UNIQUE INDEX IF NOT EXISTS \"DeliveryFee_state_key\" ON \"DeliveryFee\"(\"state\");",
+    "CREATE UNIQUE INDEX IF NOT EXISTS \"Order_orderNumber_key\" ON \"Order\"(\"orderNumber\");",
+    "CREATE UNIQUE INDEX IF NOT EXISTS \"Order_paymentReference_key\" ON \"Order\"(\"paymentReference\");",
+    "CREATE INDEX IF NOT EXISTS \"Order_orderStatus_idx\" ON \"Order\"(\"orderStatus\");",
+    "CREATE INDEX IF NOT EXISTS \"Order_paymentReference_idx\" ON \"Order\"(\"paymentReference\");",
+    "CREATE INDEX IF NOT EXISTS \"OrderItem_orderId_idx\" ON \"OrderItem\"(\"orderId\");",
+    "CREATE UNIQUE INDEX IF NOT EXISTS \"SiteSetting_key_key\" ON \"SiteSetting\"(\"key\");",
+    "CREATE UNIQUE INDEX IF NOT EXISTS \"AdminUser_email_key\" ON \"AdminUser\"(\"email\");",
+    "DO $$ BEGIN ALTER TABLE \"Product\" ADD CONSTRAINT \"Product_categoryId_fkey\" FOREIGN KEY (\"categoryId\") REFERENCES \"Category\"(\"id\") ON DELETE RESTRICT ON UPDATE CASCADE; EXCEPTION WHEN duplicate_object THEN NULL; END $$;",
+    "DO $$ BEGIN ALTER TABLE \"ProductImage\" ADD CONSTRAINT \"ProductImage_productId_fkey\" FOREIGN KEY (\"productId\") REFERENCES \"Product\"(\"id\") ON DELETE CASCADE ON UPDATE CASCADE; EXCEPTION WHEN duplicate_object THEN NULL; END $$;",
+    "DO $$ BEGIN ALTER TABLE \"ProductVariant\" ADD CONSTRAINT \"ProductVariant_productId_fkey\" FOREIGN KEY (\"productId\") REFERENCES \"Product\"(\"id\") ON DELETE CASCADE ON UPDATE CASCADE; EXCEPTION WHEN duplicate_object THEN NULL; END $$;",
+    "DO $$ BEGIN ALTER TABLE \"OrderItem\" ADD CONSTRAINT \"OrderItem_orderId_fkey\" FOREIGN KEY (\"orderId\") REFERENCES \"Order\"(\"id\") ON DELETE CASCADE ON UPDATE CASCADE; EXCEPTION WHEN duplicate_object THEN NULL; END $$;",
+    "DO $$ BEGIN ALTER TABLE \"OrderItem\" ADD CONSTRAINT \"OrderItem_productId_fkey\" FOREIGN KEY (\"productId\") REFERENCES \"Product\"(\"id\") ON DELETE RESTRICT ON UPDATE CASCADE; EXCEPTION WHEN duplicate_object THEN NULL; END $$;",
+    "DO $$ BEGIN ALTER TABLE \"OrderItem\" ADD CONSTRAINT \"OrderItem_variantId_fkey\" FOREIGN KEY (\"variantId\") REFERENCES \"ProductVariant\"(\"id\") ON DELETE SET NULL ON UPDATE CASCADE; EXCEPTION WHEN duplicate_object THEN NULL; END $$;"
+  ],
+  "deliveryFees": [
+    { "id": "fee_lagos", "state": "Lagos", "zone": "South West (Hub)", "fee": 2500, "estimatedDays": "1-2 business days" },
+    { "id": "fee_ogun", "state": "Ogun", "zone": "South West", "fee": 3500, "estimatedDays": "2-3 business days" },
+    { "id": "fee_oyo", "state": "Oyo", "zone": "South West", "fee": 3500, "estimatedDays": "2-3 business days" },
+    { "id": "fee_osun", "state": "Osun", "zone": "South West", "fee": 4000, "estimatedDays": "2-4 business days" },
+    { "id": "fee_ondo", "state": "Ondo", "zone": "South West", "fee": 4000, "estimatedDays": "2-4 business days" },
+    { "id": "fee_ekiti", "state": "Ekiti", "zone": "South West", "fee": 4000, "estimatedDays": "2-4 business days" },
+    { "id": "fee_abuja_fct_", "state": "Abuja (FCT)", "zone": "North Central (Capital)", "fee": 4000, "estimatedDays": "2-3 business days" },
+    { "id": "fee_kwara", "state": "Kwara", "zone": "North Central", "fee": 4500, "estimatedDays": "3-5 business days" },
+    { "id": "fee_kogi", "state": "Kogi", "zone": "North Central", "fee": 4500, "estimatedDays": "3-5 business days" },
+    { "id": "fee_niger", "state": "Niger", "zone": "North Central", "fee": 4500, "estimatedDays": "3-5 business days" },
+    { "id": "fee_benue", "state": "Benue", "zone": "North Central", "fee": 5000, "estimatedDays": "3-5 business days" },
+    { "id": "fee_nasarawa", "state": "Nasarawa", "zone": "North Central", "fee": 4500, "estimatedDays": "3-5 business days" },
+    { "id": "fee_plateau", "state": "Plateau", "zone": "North Central", "fee": 5000, "estimatedDays": "3-5 business days" },
+    { "id": "fee_rivers", "state": "Rivers", "zone": "South South", "fee": 4500, "estimatedDays": "2-4 business days" },
+    { "id": "fee_delta", "state": "Delta", "zone": "South South", "fee": 4500, "estimatedDays": "2-4 business days" },
+    { "id": "fee_edo", "state": "Edo", "zone": "South South", "fee": 4000, "estimatedDays": "2-4 business days" },
+    { "id": "fee_akwa_ibom", "state": "Akwa Ibom", "zone": "South South", "fee": 5000, "estimatedDays": "3-5 business days" },
+    { "id": "fee_cross_river", "state": "Cross River", "zone": "South South", "fee": 5000, "estimatedDays": "3-5 business days" },
+    { "id": "fee_bayelsa", "state": "Bayelsa", "zone": "South South", "fee": 5000, "estimatedDays": "3-5 business days" },
+    { "id": "fee_anambra", "state": "Anambra", "zone": "South East", "fee": 4500, "estimatedDays": "2-4 business days" },
+    { "id": "fee_enugu", "state": "Enugu", "zone": "South East", "fee": 4500, "estimatedDays": "2-4 business days" },
+    { "id": "fee_imo", "state": "Imo", "zone": "South East", "fee": 4500, "estimatedDays": "2-4 business days" },
+    { "id": "fee_abia", "state": "Abia", "zone": "South East", "fee": 4500, "estimatedDays": "2-4 business days" },
+    { "id": "fee_ebonyi", "state": "Ebonyi", "zone": "South East", "fee": 5000, "estimatedDays": "3-5 business days" },
+    { "id": "fee_kaduna", "state": "Kaduna", "zone": "North West", "fee": 5000, "estimatedDays": "3-5 business days" },
+    { "id": "fee_kano", "state": "Kano", "zone": "North West", "fee": 5000, "estimatedDays": "3-5 business days" },
+    { "id": "fee_katsina", "state": "Katsina", "zone": "North West", "fee": 5500, "estimatedDays": "4-6 business days" },
+    { "id": "fee_kebbi", "state": "Kebbi", "zone": "North West", "fee": 6000, "estimatedDays": "4-6 business days" },
+    { "id": "fee_sokoto", "state": "Sokoto", "zone": "North West", "fee": 6000, "estimatedDays": "4-6 business days" },
+    { "id": "fee_jigawa", "state": "Jigawa", "zone": "North West", "fee": 6000, "estimatedDays": "4-6 business days" },
+    { "id": "fee_zamfara", "state": "Zamfara", "zone": "North West", "fee": 6000, "estimatedDays": "4-6 business days" },
+    { "id": "fee_bauchi", "state": "Bauchi", "zone": "North East", "fee": 6000, "estimatedDays": "4-6 business days" },
+    { "id": "fee_gombe", "state": "Gombe", "zone": "North East", "fee": 6000, "estimatedDays": "4-6 business days" },
+    { "id": "fee_taraba", "state": "Taraba", "zone": "North East", "fee": 6500, "estimatedDays": "4-6 business days" },
+    { "id": "fee_adamawa", "state": "Adamawa", "zone": "North East", "fee": 6500, "estimatedDays": "4-6 business days" },
+    { "id": "fee_borno", "state": "Borno", "zone": "North East", "fee": 7000, "estimatedDays": "5-7 business days" },
+    { "id": "fee_yobe", "state": "Yobe", "zone": "North East", "fee": 7000, "estimatedDays": "5-7 business days" }
+  ],
+  "defaultProducts": [
+    {
+      "id": "prod_oba",
+      "name": "OBA",
+      "slug": "oba",
+      "description": "Think of a freshly poured cup of dark roasted coffee sitting on a solid wooden table on a cool morning. It's rich, warm, and steady, not sweet, not loud, just comforting and sharp in a grown-up way. When you wear it, it feels like walking into a room with calm confidence and leaving a warm, cozy trail behind you that people actually notice.",
+      "categoryId": "cat_perfumes",
+      "basePrice": 40000,
+      "totalStock": 10,
+      "isActive": true,
+      "isFeatured": true,
+      "isNew": true,
+      "imageUrl": "/products/oba.webp",
+      "thumbnailUrl": "/products/oba-thumb.webp"
+    },
+    {
+      "id": "prod_olori",
+      "name": "Olori",
+      "slug": "olori",
+      "description": "Think of warm vanilla sugar baking in a cozy kitchen, softening into smooth, creamy comfort that stays easy and inviting. It feels sweet without being loud, warm like a soft sweater on a cool evening, and welcoming in a way people immediately like being around.",
+      "categoryId": "cat_perfumes",
+      "basePrice": 80000,
+      "totalStock": 10,
+      "isActive": true,
+      "isFeatured": true,
+      "isNew": true,
+      "imageUrl": "/products/olori.webp",
+      "thumbnailUrl": "/products/olori-thumb.webp"
+    }
+  ],
+  "cmsSettings": {
+    "cms_brand": {
+      "name": "MD Fragrances",
+      "logo": "",
+      "favicon": "",
+      "accent": "#6B4226",
+      "font": "Plus Jakarta Sans",
+      "palette": {
+        "accent": "#6B4226",
+        "accentDark": "#4A2C17",
+        "accentLight": "#A67B5B",
+        "accentSoft": "#F1E7DD",
+        "bgPrimary": "#FFFDFA",
+        "bgSurface": "#FFFFFF",
+        "textMain": "#2B1A10",
+        "textMuted": "#7A6657",
+        "borderSubtle": "#E8DDD2"
+      },
+      "glassStyle": "strong",
+      "animations": "full",
+      "refraction": true,
+      "marquee": true,
+      "cursorEffects": true,
+      "marqueeItems": [
+        "Complimentary delivery on qualifying orders",
+        "Thoughtfully chosen essentials",
+        "Order securely through WhatsApp"
+      ],
+      "tabLabels": {
+        "home": "Home",
+        "shop": "Shop",
+        "search": "Search",
+        "wishlist": "Wishlist",
+        "cart": "Cart"
+      }
+    },
+    "cms_homepage": [
+      {
+        "id": "hero",
+        "type": "Hero",
+        "title": "Hero",
+        "headline": "Modern Elegance. Crafted for Distinction.",
+        "subtext": "Explore our signature collection of long-lasting fragrances crafted for presence and elegance. Delivered nationwide.",
+        "buttonText": "Shop the Collection",
+        "buttonLink": "/shop",
+        "image": "",
+        "videoUrl": "/hero-showcase.mp4",
+        "background": "stone-900",
+        "visible": true,
+        "productSource": "featured"
+      },
+      {
+        "id": "categories",
+        "type": "Category tiles",
+        "title": "Collections",
+        "headline": "Shop by Department",
+        "subtext": "Signature scents crafted for presence and elegance",
+        "buttonText": "",
+        "buttonLink": "/shop",
+        "image": "",
+        "background": "white",
+        "visible": true,
+        "productSource": ""
+      },
+      {
+        "id": "best",
+        "type": "Product grid",
+        "title": "Best Sellers",
+        "headline": "Best Sellers",
+        "subtext": "",
+        "buttonText": "View All",
+        "buttonLink": "/shop",
+        "image": "",
+        "background": "white",
+        "visible": true,
+        "productSource": "featured"
+      },
+      {
+        "id": "trust",
+        "type": "Trust strip",
+        "title": "Trust Strip",
+        "headline": "",
+        "subtext": "",
+        "buttonText": "",
+        "buttonLink": "",
+        "image": "",
+        "background": "white",
+        "visible": true,
+        "productSource": ""
+      },
+      {
+        "id": "new",
+        "type": "Product grid",
+        "title": "New Arrivals",
+        "headline": "New Arrivals",
+        "subtext": "",
+        "buttonText": "Explore New",
+        "buttonLink": "/shop?sort=newest",
+        "image": "",
+        "background": "white",
+        "visible": true,
+        "productSource": "new"
+      }
+    ],
+    "cms_navigation": {
+      "header": [
+        { "id": "h0", "label": "Shop All", "href": "/shop", "order": 0, "visible": true },
+        { "id": "h1", "label": "Perfumes", "href": "/shop?category=perfumes", "order": 1, "visible": true },
+        { "id": "h2", "label": "Our Story", "href": "/about", "order": 2, "visible": true },
+        { "id": "h3", "label": "Contact", "href": "/contact", "order": 3, "visible": true },
+        { "id": "h4", "label": "Delivery Info", "href": "/delivery-returns", "order": 4, "visible": true }
+      ],
+      "footer": [
+        { "id": "f0", "label": "Delivery & Shipping Fees", "href": "/delivery-returns", "order": 0, "visible": true },
+        { "id": "f1", "label": "Frequently Asked Questions", "href": "/faq", "order": 1, "visible": true },
+        { "id": "f2", "label": "Contact Customer Care", "href": "/contact", "order": 2, "visible": true },
+        { "id": "f3", "label": "Privacy Policy", "href": "/privacy", "order": 3, "visible": true },
+        { "id": "f4", "label": "Terms of Service", "href": "/terms", "order": 4, "visible": true }
+      ]
+    },
+    "cms_pages": {
+      "about": {
+        "title": "About",
+        "slug": "about",
+        "content": "<h1>Curated Essentials. Uncompromising Standards.</h1><p>MD Fragrances was established with a singular commitment: delivering meticulously formulated luxury scents designed to stand the test of time and climate.</p><h2>Formulated for Longevity</h2><p>Our fragrances are balanced for longevity and presence.</p>",
+        "published": true,
+        "menu": "header"
+      },
+      "faq": {
+        "title": "Frequently Asked Questions",
+        "slug": "faq",
+        "content": "<h1>Frequently Asked Questions</h1><p>Everything you need to know about purchasing, shipping, and payment.</p>",
+        "published": true,
+        "menu": "footer",
+        "faqs": [
+          { "q": "Are MD Fragrances scents authentic?", "a": "Yes. Our fragrances use premium aromatic oils and are formulated for longevity." },
+          { "q": "How do I pay?", "a": "Place your order via WhatsApp and pay securely by bank transfer after confirmation." },
+          { "q": "How long does delivery take?", "a": "Lagos deliveries arrive within 24 to 48 hours. Other destinations typically take 2 to 5 business days." }
+        ]
+      },
+      "delivery-returns": {
+        "title": "Delivery & Returns",
+        "slug": "delivery-returns",
+        "content": "<h1>Delivery & Returns</h1><p>Nationwide delivery is available across Nigeria. See current delivery estimates and fees below.</p><h2>Returns</h2><p>Unopened, factory-sealed products may be returned within 7 calendar days of receipt.</p>",
+        "published": true,
+        "menu": "footer"
+      },
+      "privacy": {
+        "title": "Privacy Policy",
+        "slug": "privacy",
+        "content": "<h1>Privacy Policy</h1><p>We take the privacy of our customers seriously. We collect information needed to fulfill orders and provide customer support.</p><h2>Payment Security</h2><p>We never request or store sensitive card numbers or bank passwords.</p>",
+        "published": true,
+        "menu": "footer"
+      },
+      "terms": {
+        "title": "Terms of Service",
+        "slug": "terms",
+        "content": "<h1>Terms of Service</h1><p>By accessing our website or making a purchase, you agree to these terms.</p><h2>Pricing and Availability</h2><p>Prices and availability may change.</p><h2>Governing Law</h2><p>These terms are governed by the laws of the Federal Republic of Nigeria.</p>",
+        "published": true,
+        "menu": "footer"
+      },
+      "contact": {
+        "title": "Contact",
+        "slug": "contact",
+        "content": "<h1>Contact Customer Care</h1><p>We're here to help with orders, products, and delivery questions. Contact us by phone, email, or WhatsApp.</p>",
+        "published": true,
+        "menu": "footer"
+      }
+    }
+  }
+}
